@@ -39,119 +39,166 @@ fun LandSizeCalculator(navController: NavHostController= rememberNavController()
     var marketValuePerAcre by remember { mutableStateOf("") }
     val previousTotalGuntas = remember { mutableStateListOf<Double>() }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp), // Optional padding around the content
-        contentAlignment = Alignment.Center // Center the content
+    AppScreenLayout(
+        title = "Land Size Calculator",
+        accentColor = Color(0xFF4A7BD1)
     ) {
-        Column(
+        Box(
             modifier = Modifier
+                .fillMaxSize()
                 .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = "Land Size Calculator",
-                style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            )
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = acres,
-                    onValueChange = { acres = it },
-                    label = { Text("Ac.") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                    textStyle = TextStyle( color = Color.Black, fontSize = 16.sp)
+            Column(
+                modifier = Modifier
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Land Size Calculator",
+                    style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                OutlinedTextField(
-                    value = guntas,
-                    onValueChange = { guntas = if (it.length <= 2) it else it.substring(0, 2) },
-                    label = { Text("Gts.") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
-                    textStyle = TextStyle( color = Color.Black, fontSize = 16.sp),
-                )
-            }
 
-            Row {
-                Button(onClick = {
-                    val acresValue = acres.toDoubleOrNull() ?: 0.0
-                    val guntasValue = guntas.toDoubleOrNull() ?: 0.0
-                    val totalGuntasValue = acresValue * 40 + guntasValue
-                    totalGuntas += totalGuntasValue
-                    previousTotalGuntas.add(totalGuntasValue)
-                    acres = ""
-                    guntas = ""
-                }) {
-                    Text("Add")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = acres,
+                        onValueChange = { value ->
+                            if (value.matches(Regex("^\\d*$"))) {
+                                acres = value
+                            }
+                        },
+                        label = { Text("Ac.") },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number
+                        ),
+                        modifier = Modifier.weight(1f),
+                        textStyle = TextStyle(
+                            color = Color.Black,
+                            fontSize = 16.sp
+                        )
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedTextField(
+                        value = guntas,
+                        onValueChange = { value ->
+                            if (
+                                value.matches(Regex("^\\d{0,2}(\\.\\d{0,2})?$")) &&
+                                value.length <= 5
+                            ) {
+                                guntas = value
+                            }
+                        },
+                        label = { Text("Gts.") },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal
+                        ),
+                        modifier = Modifier.weight(1f),
+                        textStyle = TextStyle(
+                            color = Color.Black,
+                            fontSize = 16.sp
+                        )
+                    )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = {
-                    if (previousTotalGuntas.isNotEmpty()) {
-                        val lastEntry =
-                            previousTotalGuntas.removeAt(previousTotalGuntas.lastIndex)
-                        totalGuntas -= lastEntry
+
+                Row {
+                    Button(
+                        enabled = acres.isNotBlank() ||
+                            guntas.isNotBlank(),
+                        onClick = {
+                            val acresValue = acres.toDoubleOrNull() ?: 0.0
+                            val guntasValue = guntas.toDoubleOrNull() ?: 0.0
+
+                            if (
+                                acresValue >= 0 &&
+                                guntasValue >= 0 &&
+                                guntasValue < 40
+                            ) {
+                                try {
+                                    val details = AppCalculations.landDetails(
+                                        acresValue,
+                                        guntasValue
+                                    )
+
+                                    if (details.totalGuntas > 0) {
+                                        totalGuntas += details.totalGuntas
+                                        previousTotalGuntas.add(details.totalGuntas)
+                                        acres = ""
+                                        guntas = ""
+                                    }
+                                } catch (exception: IllegalArgumentException) {
+                                    // Invalid value
+                                }
+                            }
+                        }
+                    ) {
+                        Text("Add")
                     }
-                }) {
-                    Text("Undo")
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = {
+                        if (previousTotalGuntas.isNotEmpty()) {
+                            val lastEntry =
+                                previousTotalGuntas.removeAt(previousTotalGuntas.lastIndex)
+                            totalGuntas -= lastEntry
+                        }
+                    }) {
+                        Text("Undo")
+                    }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-            // Calculate total acres and guntas from totalGuntas
-            val totalAcres = (totalGuntas / 40).toInt()
-            val remainingGuntas = (totalGuntas % 40)
-
-            Text(
-                text = "Total: $totalAcres Ac. - ${"%.2f".format(remainingGuntas)} Gts.",
-                style = TextStyle(fontSize = 20.sp, color = Color.Blue)
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            OutlinedTextField(
-                value = marketValuePerAcre,
-                onValueChange = { marketValuePerAcre = it },
-                label = { Text("Market Value/Acre (INR)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                textStyle = TextStyle( color = Color.Black, fontSize = 16.sp)
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-            var totalMarketValue=0.0
-            // Calculate and display total market value if market value is provided
-            if (marketValuePerAcre.isNotEmpty()) {
-                val marketValue = marketValuePerAcre.toDoubleOrNull() ?: 0.0
-                totalMarketValue = totalGuntas * marketValue/40
+                // Calculate total acres and guntas from totalGuntas
+                val totalAcres = (totalGuntas / 40).toInt()
+                val remainingGuntas = (totalGuntas % 40)
 
                 Text(
-                    text = "Total Market Value: ₹${"%,.2f".format(totalMarketValue)}",
-                    style = TextStyle(fontSize = 20.sp, color = Color.Green)
+                    text = "Total: $totalAcres Ac. - ${"%.2f".format(remainingGuntas)} Gts.",
+                    style = TextStyle(fontSize = 20.sp, color = Color.Blue)
                 )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
 
-            Button(
-                modifier = Modifier
-                    .fillMaxWidth(0.9f)
-                    .align(Alignment.CenterHorizontally),
-                onClick = {
-                    sharedViewModel.marketValue = totalMarketValue
-                    navController.navigate("calc")
-                }) {
-                Text("Go to Calculator")
-            }
+                Spacer(modifier = Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = marketValuePerAcre,
+                    onValueChange = { marketValuePerAcre = it },
+                    label = { Text("Market Value/Acre (INR)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    textStyle = TextStyle( color = Color.Black, fontSize = 16.sp)
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+                var totalMarketValue=0.0
+                // Calculate and display total market value if market value is provided
+                if (marketValuePerAcre.isNotEmpty()) {
+                    val marketValue = marketValuePerAcre.toDoubleOrNull() ?: 0.0
+                    totalMarketValue = AppCalculations.marketValue(totalGuntas, marketValue)
+
+                    Text(
+                        text = "Total Market Value: ₹${"%,.2f".format(totalMarketValue)}",
+                        style = TextStyle(fontSize = 20.sp, color = Color.Green)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Button(
+                    modifier = Modifier
+                        .fillMaxWidth(0.9f)
+                        .align(Alignment.CenterHorizontally),
+                    onClick = {
+                        sharedViewModel.marketValue = totalMarketValue
+                        navController.navigate("calc")
+                    }) {
+                    Text("Go to Calculator")
+                }
 
 
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(text = "Previous Entries:")
-            previousTotalGuntas.takeLast(4).forEach { entry ->
-                val entryAcres = (entry / 40).toInt()
-                val entryGuntas = (entry % 40)
-                Text(text = "$entryAcres Ac. - ${"%.2f".format(entryGuntas)} Gts.")
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(text = "Previous Entries:")
+                previousTotalGuntas.takeLast(4).forEach { entry ->
+                    val entryAcres = (entry / 40).toInt()
+                    val entryGuntas = (entry % 40)
+                    Text(text = "$entryAcres Ac. - ${"%.2f".format(entryGuntas)} Gts.")
+                }
             }
         }
     }

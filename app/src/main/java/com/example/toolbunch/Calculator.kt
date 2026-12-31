@@ -24,98 +24,120 @@ fun Calculator(navController: NavHostController= rememberNavController(),sharedV
     }
     var result by remember { mutableDoubleStateOf(numericValue) }
     var memory by remember { mutableDoubleStateOf(numericValue) } // Memory to store the numeric value
+    var calculationError by remember { mutableStateOf<String?>(null) }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    AppScreenLayout(
+        title = "Calculator",
+        accentColor = Color(0xFF7464C9)
     ) {
-        // Display the current expression
-        Text(
-            text = "Exp: $expression",
-            modifier = Modifier.padding(8.dp).fillMaxWidth(0.9f),
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.Black,
-            textAlign = TextAlign.Left
-        )
-
-        // Display the result
-        Text(
-            text = "Result: ${result.toBigDecimal().setScale(2, java.math.RoundingMode.HALF_EVEN)}",
-            modifier = Modifier.padding(8.dp).fillMaxWidth(0.9f),
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.Blue,
-            textAlign = TextAlign.Left
-        )
-
-        // Input field for the expression
-        BasicTextField(
-            value = expression,
-            onValueChange = { expression = it },
-            modifier = Modifier.fillMaxWidth().padding(8.dp),
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 24.sp, textAlign = TextAlign.End)
-        )
-
-        // Grid of calculator buttons
-        Column(modifier = Modifier.padding(top = 16.dp)) {
-            val buttons = listOf(
-                "7", "8", "9", "<", // Backspace button
-                "4", "5", "6", "C",
-                "1", "2", "3", "x", // Multiplication operator replaced with 'x'
-                "+", "0", "-", "/",
-                ".", "00", "^", "="
+        Column(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Display the current expression
+            Text(
+                text = "Exp: $expression",
+                modifier = Modifier.padding(8.dp).fillMaxWidth(0.9f),
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.Black,
+                textAlign = TextAlign.Left
             )
 
-            buttons.chunked(4).forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    row.forEach { label ->
-                        Button(
-                            onClick = {
-                                when (label) {
-                                    "=" -> {
-                                        result = Eval().evaluate(expression)
-                                    }
-                                    "C" -> {
-                                        expression = memory.toString() // Restore memory value to expression
-                                        result = 0.0 // Reset result
-                                    }
-                                    "<" -> {
-                                        if (expression.isNotEmpty()) {
-                                            expression = expression.dropLast(1) // Remove the last character
+            // Display the result
+            Text(
+                text = "Result: ${result.toBigDecimal().setScale(2, java.math.RoundingMode.HALF_EVEN)}",
+                modifier = Modifier.padding(8.dp).fillMaxWidth(0.9f),
+                fontSize = 32.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.Blue,
+                textAlign = TextAlign.Left
+            )
+
+            calculationError?.let { error ->
+                Text(
+                    text = error,
+                    modifier = Modifier.fillMaxWidth(0.9f),
+                    color = Color(0xFFB3261E),
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Left
+                )
+            }
+
+            // Input field for the expression
+            BasicTextField(
+                value = expression,
+                onValueChange = { expression = it },
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 24.sp, textAlign = TextAlign.End)
+            )
+
+            // Grid of calculator buttons
+            Column(modifier = Modifier.padding(top = 16.dp)) {
+                val buttons = listOf(
+                    "7", "8", "9", "<", // Backspace button
+                    "4", "5", "6", "C",
+                    "1", "2", "3", "x", // Multiplication operator replaced with 'x'
+                    "+", "0", "-", "/",
+                    ".", "00", "^", "="
+                )
+
+                buttons.chunked(4).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        row.forEach { label ->
+                            Button(
+                                onClick = {
+                                    when (label) {
+                                        "=" -> {
+                                            try {
+                                                result = AppCalculations.evaluateExpression(expression)
+                                                memory = result
+                                                calculationError = null
+                                            } catch (exception: IllegalArgumentException) {
+                                                calculationError = exception.message
+                                            }
+                                        }
+                                        "C" -> {
+                                            expression = memory.toString() // Restore memory value to expression
+                                            result = 0.0 // Reset result
+                                        }
+                                        "<" -> {
+                                            if (expression.isNotEmpty()) {
+                                                expression = expression.dropLast(1) // Remove the last character
+                                            }
+                                        }
+                                        else -> {
+                                            // Handle number and operator input
+                                            handleInput(label, expression) { newExpression ->
+                                                expression = newExpression
+                                            }
                                         }
                                     }
-                                    else -> {
-                                        // Handle number and operator input
-                                        handleInput(label, expression) { newExpression ->
-                                            expression = newExpression
-                                        }
-                                    }
-                                }
-                            },
-                            modifier = Modifier.weight(1f).padding(4.dp).height(60.dp)
-                        ) {
-                            Text(label, fontSize = 20.sp)
+                                },
+                                modifier = Modifier.weight(1f).padding(4.dp).height(60.dp)
+                            ) {
+                                Text(label, fontSize = 20.sp)
+                            }
                         }
                     }
                 }
             }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-        Button(
-            modifier = Modifier
-                .fillMaxWidth(0.9f)
-                .align(Alignment.CenterHorizontally),
-            onClick = {
-                sharedViewModel.marketValue = result
-                navController.navigate("cFee")
-            }) {
-            Text("Go to CourtFeeCalculator")
+            Button(
+                modifier = Modifier
+                    .fillMaxWidth(0.9f)
+                    .align(Alignment.CenterHorizontally),
+                onClick = {
+                    sharedViewModel.marketValue = result
+                    navController.navigate("cFee")
+                }) {
+                Text("Go to CourtFeeCalculator")
+            }
         }
     }
 }
